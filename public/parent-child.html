@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Check In / Out</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/html5-qrcode"></script>
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card" id="scanView">
+    <a class="back-link" id="goBack">&larr; Back</a>
+
+    <h2 id="kidHeader">Player</h2>
+    <div class="subtle">Scan the event QR to begin.</div>
+
+    <label style="margin-top:1rem;">Camera
+      <select id="cameraSelect"></select>
+    </label>
+
+    <div id="reader" style="width:300px;max-width:100%;margin:1rem auto;border-radius:12px;overflow:hidden;border:1px solid rgb(255 255 255 / .07);"></div>
+
+    <div class="status-box" id="scanResult">Waiting for camera...</div>
+  </div>
+
+  <div class="card hidden" id="actionView">
+    <a class="back-link" id="goBack2">&larr; Back</a>
+
+    <h2 id="eventName">Event</h2>
+    <div class="subtle" id="eventMeta"></div>
+
+    <div class="subtle" style="margin-top:1rem;">
+      <strong>Player:</strong> <span id="fixedChildName"></span>
+    </div>
+
+    <button class="btn" id="checkInBtn">Check IN</button>
+    <button class="btn out" id="checkOutBtn">Check OUT</button>
+
+    <div class="status-box" id="statusBox"></div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(location.search);
+    const childId = params.get("childId");
+    const childName = params.get("childName");
+
+    let html5QrCode;
+    let currentCameraId = null;
+    let currentEventId = null;
+
+    kidHeader.textContent = childName || "Player";
+    fixedChildName.textContent = childName || "";
+
+    async function initPage(){
+      const me = await getJSON("/api/parent/me");
+      if (me.error){
+        location.href="index.html";
+        return;
+      }
+      await setupScanner();
+      await populateCameras();
+    }
+
+    async function populateCameras() {
+      const cameras = await Html5Qrcode.getCameras();
+      cameraSelect.innerHTML = "";
+      cameras.forEach(cam => {
+        const opt = document.createElement("option");
+        opt.value = cam.id;
+        opt.textContent = cam.label || cam.id;
+        cameraSelect.appendChild(opt);
+      });
+
+      const backCam = [...cameraSelect.options].find(o =>
+        /back|rear|environment/i.test(o.textContent)
+      );
+      if (backCam) {
+        cameraSelect.value = backCam.value;
+      }
+
+      cameraSelect.onchange = async () => {
+        await restartScanner(cameraSelect.value);
+      };
+
+      await restartScanner(cameraSelect.value);
+    }
+
+    async function setupScanner() {
+      scanResult.textContent = "Point camera at event QR...";
+      if(!html5QrCode){
+        html5QrCode = new Html5Qrcode("reader");
+      }
+
+      async function onScanSuccess(decodedText) {
+        scanResult.textContent = "Found event...";
+        const newUrl = new URL(decodedText, window.location.origin);
+        const scannedEventId = newUrl.searchParams.get("eventId");
+        if (!scannedEventId) {
+          scanResult.textContent = "QR didn't contain eventId.";
+          return;
+        }
+        currentEventId = scannedEventId;
+        await loadEventInfo();
+        scanView.classList.add("hidden");
+        actionView.classList.remove("hidden");
+      }
+
+      async function onScanError(msg) {}
+
+      window._qr_onScanSuccess = onScanSuccess;
+      window._qr_onScanError = onScanError;
+    }
+
+    async function restartScanner(camId) {
+      if (!html5QrCode) return;
+      if (currentCameraId) {
+        try { await html5QrCode.stop(); } catch(e){}
+      }
+      currentCameraId = camId;
+      try {
+        await html5QrCode.start(
+          currentCameraId,
+          { fps: 10, qrbox: 200 },
+          window._qr_onScanSuccess,
+          window._qr_onScanError
+        );
+        scanResult.textContent = "Camera ready. Scan the event QR.";
+      } catch(err) {
+        scanResult.textContent = "Camera error. " + err;
+      }
+    }
+
+    async function loadEventInfo(){
+      const evInfo = await getJSON("/api/event/" + currentEventId);
+      if (evInfo.error){
+        eventName.textContent = "No event found";
+        eventMeta.textContent = "Ask staff for help";
+        return;
+      }
+      eventName.textContent = evInfo.eventName;
+      eventMeta.textContent = evInfo.archived
+        ? "This event is archived."
+        : "Live event check-in.";
+    }
+
+    async function doCheck(action){
+      if(!currentEventId){
+        statusBox.textContent = "No event scanned.";
+        return;
+      }
+      const out = await postJSON("/api/check-child", {
+        eventId: currentEventId,
+        childId,
+        action
+      });
+      if(out.ok){
+        // redirect to thankyou screen
+        const next = "thankyou.html"
+          + "?childName=" + encodeURIComponent(childName)
+          + "&action=" + encodeURIComponent(action)
+          + "&eventName=" + encodeURIComponent(eventName.textContent);
+        window.location = next;
+      } else {
+        statusBox.textContent = "Error: " + (out.error || "failed");
+      }
+    }
+
+    checkInBtn.onclick = ()=>doCheck("IN");
+    checkOutBtn.onclick = ()=>doCheck("OUT");
+
+    goBack.onclick = (e)=>{
+      e.preventDefault();
+      history.back();
+    };
+    goBack2.onclick = (e)=>{
+      e.preventDefault();
+      actionView.classList.add("hidden");
+      scanView.classList.remove("hidden");
+      statusBox.textContent="";
+    };
+
+    initPage();
+  </script>
+</body>
+</html>

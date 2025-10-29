@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Event Check-In</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h2>Welcome</h2>
+    <div class="subtle" id="msg">Please log in or sign up to check in your player.</div>
+
+    <button class="btn" id="loginBtn">I already have an account</button>
+    <button class="btn out" id="signupBtn">I'm new (Sign up)</button>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(location.search);
+    const eventId = urlParams.get("eventId");
+
+    if(!eventId){
+      msg.textContent = "No event found. Please ask the coach.";
+    } else {
+      msg.textContent = "Choose an option below to continue for this event.";
+    }
+
+    loginBtn.onclick = ()=>{
+      location.href = "index.html?eventId=" + encodeURIComponent(eventId);
+    };
+    signupBtn.onclick = ()=>{
+      location.href = "signup.html?eventId=" + encodeURIComponent(eventId);
+    };
+  </script>
+</body>
+</html>

@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Done</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card">
+    <div class="thanks-box">
+      <div class="big-status" id="headline">Done</div>
+      <div class="big-msg" id="messageText"></div>
+      <div class="big-sub" id="subText"></div>
+    </div>
+
+    <button class="btn" id="backToPlayersBtn" style="margin-top:2rem;">Back to Players</button>
+  </div>
+
+  <script>
+    const p = new URLSearchParams(location.search);
+    const childName = p.get("childName") || "Player";
+    const action = p.get("action"); // "IN" or "OUT"
+    const eventName = p.get("eventName") || "this event";
+
+    if(action === "IN"){
+      headline.textContent = "Checked In ✅";
+      messageText.textContent = childName + " is now checked in.";
+      subText.textContent = "Thanks for dropping off!";
+    } else if (action === "OUT"){
+      headline.textContent = "Checked Out 👋";
+      messageText.textContent = childName + " is now checked out.";
+      subText.textContent = "Have a great rest of your day!";
+    } else {
+      headline.textContent = "All set";
+      messageText.textContent = childName + " status updated.";
+      subText.textContent = "";
+    }
+
+    backToPlayersBtn.onclick = () => {
+      window.location = "parent-dashboard.html";
+    };
+  </script>
+</body>
+</html>

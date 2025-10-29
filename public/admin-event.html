@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Event Details</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card">
+    <a class="back-link" id="backBtn">&larr; Back</a>
+    <h2 id="evName">Event</h2>
+    <div class="subtle" id="evMeta"></div>
+  </div>
+
+  <div class="card">
+    <h3>Parent Check-In QR</h3>
+    <div class="subtle">Parents scan this to sign in/out players for THIS event.</div>
+
+    <div style="margin-top:1rem; text-align:center;">
+      <img id="qrImg" class="qr-img" />
+      <div class="qr-url"><span id="qrUrl"></span></div>
+
+      <div style="margin-top:1rem;">
+        <button class="small-btn accent" id="openCheckinBtn">Open Check-In Page</button>
+      </div>
+    </div>
+
+    <div style="margin-top:1rem;">
+      <button class="btn" id="downloadCsvBtn" style="font-size:1rem;">Download CSV / Excel Logs</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Attendance Log</h3>
+    <div class="subtle">We show who is currently checked in or checked out.</div>
+    <div class="list-block" id="logs"></div>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(location.search);
+    const eventId = urlParams.get("eventId");
+
+    async function loadEvent(){
+      const data = await getJSON("/api/admin/events/" + eventId);
+      if(data.error){
+        alert("Admin not logged in");
+        location.href = "admin-login.html";
+        return;
+      }
+
+      evName.textContent = data.event.eventName;
+      evMeta.textContent = "ID " + data.event.id + " • " +
+        new Date(data.event.createdAt).toLocaleString() +
+        (data.event.archived ? " • ARCHIVED" : "");
+
+      qrImg.src = data.qrDataURL;
+      qrUrl.textContent = data.checkinURL;
+
+      const statusMap = data.statusByKid || {};
+      const lastTs = {};
+      (data.logs || []).forEach(l => { lastTs[l.playerName] = l.timestamp; });
+
+      const kidNames = Object.keys(statusMap).sort();
+      logs.innerHTML = kidNames.map(name => {
+        const st = statusMap[name] || "Unknown";
+        const ts = lastTs[name] ? new Date(lastTs[name]).toLocaleString() : "";
+        return `
+          <div class="log-row">
+            <div class="log-left">
+              <strong>${name}</strong>
+              <small>${ts}</small>
+            </div>
+            <div class="log-status-dot">${st}</div>
+          </div>
+        `;
+      }).join("") || `
+        <div class="log-row">
+          <div class="log-left">
+            <small>No check-ins yet.</small>
+          </div>
+        </div>
+      `;
+
+      openCheckinBtn.onclick = () => {
+        window.open(data.checkinURL, "_blank");
+      };
+    }
+
+    downloadCsvBtn.onclick = () => {
+      window.location = "/api/admin/events/" + eventId + "/export";
+    };
+
+    backBtn.onclick = (e) => {
+      e.preventDefault();
+      location.href = "admin-dashboard.html";
+    };
+
+    loadEvent();
+  </script>
+</body>
+</html>

@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Create Parent Account</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h2>Create Parent Account</h2>
+    <div class="subtle">We'll save your players so pickup is fast next time.</div>
+
+    <label>Your Name
+      <input id="parentName" placeholder="Parent / Guardian Name"/>
+    </label>
+    <label>Email
+      <input id="email" placeholder="name@example.com"/>
+    </label>
+    <label>Password
+      <input id="password" type="password" placeholder="Choose a password"/>
+    </label>
+
+    <h3 style="margin-top:1.5rem;">First Player</h3>
+    <div class="subtle">You can add more players after you sign in.</div>
+
+    <label>Player Name
+      <input id="playerName" placeholder="Player Name"/>
+    </label>
+    <label>Age
+      <input id="playerAge" placeholder="10"/>
+    </label>
+    <label>Team / Group
+      <input id="teamName" placeholder="Red Team / U12 / etc."/>
+    </label>
+
+    <button class="btn" id="signupBtn">Create Account</button>
+  </div>
+
+  <script>
+    const urlParams = new URLSearchParams(location.search);
+    const eventId = urlParams.get("eventId");
+
+    signupBtn.onclick = async () => {
+      const out = await postJSON("/api/parent/signup", {
+        parentName: parentName.value,
+        email: email.value,
+        password: password.value,
+        players: [{
+          playerName: playerName.value,
+          age: playerAge.value,
+          teamName: teamName.value
+        }]
+      });
+      if (out.ok) {
+        if (eventId) {
+          location.href = "parent-dashboard.html?eventId=" + encodeURIComponent(eventId);
+        } else {
+          location.href = "parent-dashboard.html";
+        }
+      } else {
+        alert(out.error === "bad_email"
+          ? "Please enter a real email."
+          : "Sign up failed");
+      }
+    };
+  </script>
+</body>
+</html>

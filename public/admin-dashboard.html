@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+
+  <div class="card">
+    <div class="header-row">
+      <div>
+        <h2>Admin Dashboard</h2>
+        <div class="subtle">Create events, view live and past sessions.</div>
+      </div>
+      <div>
+        <button class="small-btn" id="logoutBtn">Log Out</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Create New Event</h3>
+    <div class="subtle">We'll generate a QR code that parents can scan.</div>
+    <label>Event Name
+      <input id="eventName" placeholder="Ex: Fall Skills Camp Day 1"/>
+    </label>
+    <button class="btn" id="createBtn">Create + Get QR</button>
+  </div>
+
+  <div class="card">
+    <div class="tabs">
+      <div class="tab-btn active" id="tabActiveBtn">Active Events</div>
+      <div class="tab-btn" id="tabArchivedBtn">Past Events / Logs</div>
+    </div>
+
+    <div id="activeBox">
+      <div class="list-block" id="activeList"></div>
+    </div>
+
+    <div id="archivedBox" class="hidden">
+      <div class="list-block" id="archivedList"></div>
+    </div>
+  </div>
+
+  <script>
+    async function loadSplit(){
+      const data = await getJSON("/api/admin/events-split");
+      if (data.error){
+        alert("Not logged in as admin.");
+        location.href = "admin-login.html";
+        return;
+      }
+
+      activeList.innerHTML = data.active.map(ev => `
+        <div class="log-row">
+          <div class="log-left">
+            <strong>${ev.eventName}</strong>
+            <small>ID ${ev.id}<br/>${new Date(ev.createdAt).toLocaleString()}</small>
+          </div>
+          <div style="text-align:right;">
+            <button class="small-btn accent" onclick="viewEvent('${ev.id}')">View / QR</button>
+            <button class="small-btn" onclick="archiveEvent('${ev.id}', true)">Archive</button>
+          </div>
+        </div>
+      `).join("") || `<div class="log-row"><div><small>No active events.</small></div></div>`;
+
+      archivedList.innerHTML = data.archived.map(ev => `
+        <div class="log-row">
+          <div class="log-left">
+            <strong>${ev.eventName}</strong>
+            <small>ID ${ev.id}<br/>${new Date(ev.createdAt).toLocaleString()}</small>
+          </div>
+          <div style="text-align:right;">
+            <button class="small-btn accent" onclick="viewEvent('${ev.id}')">View Logs</button>
+            <button class="small-btn" onclick="archiveEvent('${ev.id}', false)">Unarchive</button>
+          </div>
+        </div>
+      `).join("") || `<div class="log-row"><div><small>No archived events.</small></div></div>`;
+    }
+
+    async function archiveEvent(id, makeArchived){
+      const out = await postJSON("/api/admin/events/" + id + "/archive", {
+        archived: makeArchived
+      });
+      if(out.ok){
+        loadSplit();
+      } else {
+        alert("Couldn't update archive status");
+      }
+    }
+
+    async function newEvent(){
+      const out = await postJSON("/api/admin/events", {
+        eventName: eventName.value
+      });
+      if(out.id){
+        location.href = "admin-event.html?eventId=" + out.id;
+      } else {
+        alert("Error creating event");
+      }
+    }
+
+    async function doLogout(){
+      await postJSON("/api/admin/logout", {});
+      location.href="admin-login.html";
+    }
+
+    function viewEvent(id){
+      location.href = "admin-event.html?eventId="+encodeURIComponent(id);
+    }
+
+    tabActiveBtn.onclick = () => {
+      tabActiveBtn.classList.add("active");
+      tabArchivedBtn.classList.remove("active");
+      activeBox.classList.remove("hidden");
+      archivedBox.classList.add("hidden");
+    };
+    tabArchivedBtn.onclick = () => {
+      tabArchivedBtn.classList.add("active");
+      tabActiveBtn.classList.remove("active");
+      archivedBox.classList.remove("hidden");
+      activeBox.classList.add("hidden");
+    };
+
+    createBtn.onclick = newEvent;
+    logoutBtn.onclick = doLogout;
+
+    loadSplit();
+  </script>
+</body>
+</html>

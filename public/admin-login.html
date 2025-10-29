@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Admin Login</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card">
+    <h2>Admin Sign-In</h2>
+    <div class="subtle">Staff access only.</div>
+
+    <label>Email
+      <input id="email" placeholder="admin@example.com"/>
+    </label>
+    <label>Password
+      <input id="password" type="password" placeholder="••••••••"/>
+    </label>
+    <button class="btn" id="loginBtn">Log In</button>
+  </div>
+
+  <script>
+    loginBtn.onclick = async () => {
+      const out = await postJSON("/api/admin/login", {
+        email: email.value,
+        password: password.value
+      });
+      if (out.ok) {
+        location.href = "admin-dashboard.html";
+      } else {
+        alert("Login failed");
+      }
+    };
+  </script>
+</body>
+</html>

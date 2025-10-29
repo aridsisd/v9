@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Your Players</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="main.js"></script>
+</head>
+<body>
+  <div class="card" id="listCard">
+    <h2>Your Players</h2>
+    <div class="subtle">Tap a player to check them in/out of an event.</div>
+
+    <div id="kidsHolder"></div>
+
+    <button class="btn" id="addPlayerBtn" style="margin-top:1.5rem;font-size:1rem;">+ Add Player</button>
+  </div>
+
+  <div class="card hidden" id="addPlayerCard">
+    <a class="back-link" id="backToList">&larr; Back</a>
+    <h2>Add Player</h2>
+    <div class="subtle">Enter player info and save.</div>
+
+    <label>Player Name
+      <input id="newChildName" placeholder="Player Name"/>
+    </label>
+    <label>Age
+      <input id="newChildAge" placeholder="10"/>
+    </label>
+    <label>Team / Group
+      <input id="newChildTeam" placeholder="Red Team / U12 / etc."/>
+    </label>
+
+    <button class="btn" id="saveChildBtn">Save Player</button>
+
+    <div class="status-box" id="addChildStatus"></div>
+  </div>
+
+  <script>
+    async function loadMeAndShowKids(){
+      const me = await getJSON("/api/parent/me");
+      if (me.error){
+        location.href="index.html";
+        return;
+      }
+
+      kidsHolder.innerHTML = (me.players||[]).map(kid => `
+        <div class="bigKidRow" onclick="goKid('${kid.id}','${kid.playerName.replace(/'/g,"&#39;")}')">
+          <div class="bigKidMain">
+            ${kid.playerName}
+            <div class="bigKidSub">
+              ${(kid.age?("Age "+kid.age):"")}
+              ${kid.teamName?("| "+kid.teamName):""}
+            </div>
+          </div>
+          <div class="log-status-dot">Check</div>
+        </div>
+      `).join("") || `
+        <div class="bigKidRow" style="cursor:default;opacity:.7;">
+          <div class="bigKidMain">
+            No players yet
+            <div class="bigKidSub">Add your first player below</div>
+          </div>
+        </div>
+      `;
+    }
+
+    window.goKid = (childId, childName)=>{
+      location.href = "parent-child.html?childId=" + encodeURIComponent(childId) +
+                      "&childName=" + encodeURIComponent(childName);
+    };
+
+    addPlayerBtn.onclick = ()=>{
+      listCard.classList.add("hidden");
+      addPlayerCard.classList.remove("hidden");
+    };
+    backToList.onclick = (e)=>{
+      e.preventDefault();
+      addChildStatus.textContent="";
+      newChildName.value="";
+      newChildAge.value="";
+      newChildTeam.value="";
+      addPlayerCard.classList.add("hidden");
+      listCard.classList.remove("hidden");
+    };
+
+    saveChildBtn.onclick = async ()=>{
+      addChildStatus.textContent="Saving...";
+      const out = await postJSON("/api/parent/add-child", {
+        playerName: newChildName.value,
+        age: newChildAge.value,
+        teamName: newChildTeam.value
+      });
+      if(out.ok){
+        addChildStatus.textContent="Player added!";
+        await loadMeAndShowKids();
+      } else {
+        addChildStatus.textContent="Error adding player.";
+      }
+    };
+
+    loadMeAndShowKids();
+  </script>
+</body>
+</html>
